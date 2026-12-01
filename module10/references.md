@@ -31,6 +31,9 @@ https://en.wikipedia.org/wiki/Bidirectional_reflectance_distribution_function
 
 https://en.wikipedia.org/wiki/Bidirectional_scattering_distribution_function
 
+https://fr.wikipedia.org/wiki/Équation_du_rendu  
+https://en.wikipedia.org/wiki/Rendering_equation
+
 https://en.wikipedia.org/wiki/Specular_highlight  
 https://en.wikipedia.org/wiki/Specular_highlight#Beckmann_distribution  
 https://en.wikipedia.org/wiki/Specular_highlight#Cook–Torrance_model
@@ -46,6 +49,17 @@ https://fr.wikipedia.org/wiki/Approximation_de_Schlick
 
 https://en.wikipedia.org/wiki/Ambient_occlusion  
 https://fr.wikipedia.org/wiki/Occlusion_ambiante
+
+### Mathématiques
+
+https://fr.wikipedia.org/wiki/Somme_de_Riemann  
+https://en.wikipedia.org/wiki/Riemann_sum
+
+https://fr.wikipedia.org/wiki/Coordonnées_sphériques  
+https://en.wikipedia.org/wiki/Spherical_coordinate_system
+
+https://fr.wikipedia.org/wiki/Coordonnées_polaires  
+https://en.wikipedia.org/wiki/Polar_coordinate_system
 
 ## Radiométrie
 
@@ -80,6 +94,14 @@ https://boksajak.github.io/files/CrashCourseBRDF.pdf
 ## Occlusion ambiante
 
 https://doi.org/10.1145/1281500.1281671
+
+## Normal mapping
+
+http://www.thetenthplanet.de/archives/1180
+
+## glTF
+
+https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#metallic-roughness-material
 
 ## Divers
 
