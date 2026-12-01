@@ -4,9 +4,11 @@
 
 const float PI = 3.1415926535897932384626433832795;
 
-const float light_attenuation_factor_constant = 0.01;
-const float light_attenuation_factor_linear = 0.000001;
-const float light_attenuation_factor_quadratic = 0.0000001;
+// facteurs d'atténuation de l'intensité de la lumière en fonction de la distance : à la distance de la scène (environ 550 unités),
+// la radiance d'une lumière d'intensité 1 est multipliée par environ 8
+const float light_attenuation_factor_constant = 0.03;
+const float light_attenuation_factor_linear = 0.000003;
+const float light_attenuation_factor_quadratic = 0.0000003;
 
 // attributs de surface interpolés à partir des valeurs en sortie du shader de sommet
 in vec3 surface_position;
@@ -16,7 +18,8 @@ in vec2 surface_texcoord;
 // attribut en sortie
 out vec4 fragment_color;
 
-// couleurs de réflexion du matériau
+// couleurs de réflexion du matériau, choisies dans l'interface et traitées comme des facteurs linéaires
+// (contrairement à la texture diffuse, elles ne sont pas converties de l'espace gamma vers l'espace linéaire)
 uniform vec3 material_color_ambient;
 uniform vec3 material_color_diffuse;
 uniform vec3 material_color_specular;
@@ -48,19 +51,19 @@ uniform float tone_mapping_gamma;
 // texture diffuse
 uniform sampler2D texture_diffuse;
 
-// texture métallique
-uniform sampler2D texture_metallic;
+// texture qui regroupe trois données dans ses canaux (arm) : occlusion ambiante (r), rugosité (g) et métallicité (b)
+uniform sampler2D texture_arm;
 
-// texture de rugosité
-uniform sampler2D texture_roughness;
+// texture de normales (dans l'espace tangent, convention OpenGL)
+uniform sampler2D texture_normal;
 
-// texture d'occlusion ambiante
-uniform sampler2D texture_occlusion;
+// activer le normal mapping (touche 6) ou utiliser la normale interpolée (touche 5)
+uniform bool normal_mapping_toggle;
 
 // position d'une source de lumière dans l'espace de vue (même espace que surface_position)
 uniform vec3 light_position;
 
-// couleur de la source de lumière
+// couleur de la source de lumière (aussi traitée comme un facteur linéaire)
 uniform vec3 light_color;
 
 // intensité de la source de lumière
@@ -106,6 +109,27 @@ vec3 schlick_fresnel(float costheta, vec3 f0)
   return f0 + (1.0 - f0) * pow(1.0 - costheta, 5.0);
 }
 
+// fonction qui calcule la base TBN (tangente, binormale, normale) à partir des dérivées de la position
+// et des coordonnées de texture entre fragments voisins, sans tangentes précalculées (méthode de Schüler)
+mat3 cotangent_frame(vec3 n, vec3 p, vec2 uv)
+{
+  // dérivées de la position et des coordonnées de texture en x et en y dans l'espace écran
+  vec3 dp1 = dFdx(p);
+  vec3 dp2 = dFdy(p);
+  vec2 duv1 = dFdx(uv);
+  vec2 duv2 = dFdy(uv);
+
+  // résoudre le système linéaire qui relie les dérivées de la position à celles des coordonnées de texture
+  vec3 dp2perp = cross(dp2, n);
+  vec3 dp1perp = cross(n, dp1);
+  vec3 t = dp2perp * duv1.x + dp1perp * duv2.x;
+  vec3 b = dp2perp * duv1.y + dp1perp * duv2.y;
+
+  // mettre la base à l'échelle avec un facteur commun, pour ne pas déformer l'orientation de la normale
+  float scale = inversesqrt(max(dot(t, t), dot(b, b)));
+  return mat3(t * scale, b * scale, n);
+}
+
 // mappage tonal de la couleur HDR vers LDR (Reinhard tone mapping)
 vec3 tone_mapping_reinhard(vec3 x)
 {
@@ -123,11 +147,20 @@ vec3 tone_mapping_aces_filmic(vec3 x)
   return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
 
-// fonction qui calcule un modèle d'illumination de type pbr avec brdf de cook-torrance
+// fonction qui calcule un modèle d'illumination de type PBR avec la fonction BRDF de Cook-Torrance
 vec3 brdf_cook_torrance()
 {
   // re-normaliser la normale après interpolation
   vec3 n = normalize(surface_normal);
+
+  if (normal_mapping_toggle)
+  {
+    // échantillonnage de la texture de normales, dont les composantes sont ramenées de [0, 1] à [-1, 1]
+    vec3 texture_sample_normal = texture(texture_normal, surface_texcoord).rgb * 2.0 - 1.0;
+
+    // transformer la normale de l'espace tangent vers l'espace de vue avec la base TBN
+    n = normalize(cotangent_frame(n, surface_position, surface_texcoord) * texture_sample_normal);
+  }
 
   // calculer la direction de la surface vers la lumière (l)
   vec3 l = normalize(light_position - surface_position);
@@ -145,14 +178,13 @@ vec3 brdf_cook_torrance()
   // (avec le gamma de 2.2 de l'espace sRGB de l'image, indépendant du facteur gamma de sortie)
   texture_sample_diffuse = pow(texture_sample_diffuse, vec3(2.2));
 
-  // échantillonnage de la texture de métallicité
-  float texture_sample_metallic = texture(texture_metallic, surface_texcoord).r;
+  // échantillonnage de la texture arm, dont chaque canal contient une donnée différente
+  vec3 texture_sample_arm = texture(texture_arm, surface_texcoord).rgb;
 
-  // échantillonnage de la texture de rugosité
-  float texture_sample_roughness = texture(texture_roughness, surface_texcoord).r;
-
-  // échantillonnage de la texture d'occlusion
-  float texture_sample_occlusion = texture(texture_occlusion, surface_texcoord).r;
+  // occlusion ambiante dans le canal rouge, rugosité dans le canal vert et métallicité dans le canal bleu
+  float texture_sample_occlusion = texture_sample_arm.r;
+  float texture_sample_roughness = texture_sample_arm.g;
+  float texture_sample_metallic = texture_sample_arm.b;
 
   // facteurs du matériau combinés avec les échantillons de couleur
   float metallic = material_metallic * texture_sample_metallic;
@@ -186,7 +218,7 @@ vec3 brdf_cook_torrance()
   // calculer la fonction géométrique
   float g = smith(n, l, v, roughness);
 
-  // reflexion de la surface avec un angle d'incidence nul
+  // réflexion de la surface avec un angle d'incidence nul
   vec3 f0 = material_fresnel_f0;
 
   // moduler l'effet de Fresnel avec la couleur diffuse en fonction du facteur de métallicité

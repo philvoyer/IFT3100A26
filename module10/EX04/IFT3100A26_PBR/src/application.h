@@ -14,6 +14,9 @@ class Application : public ofBaseApp
 
   ofxPanel gui;
 
+  // nom du matériau sélectionné
+  ofxLabel label_material_name;
+
   ofxGuiGroup group_material_color;
   ofxGuiGroup group_material_factor;
   ofxGuiGroup group_light;
@@ -58,6 +61,8 @@ class Application : public ofBaseApp
   bool is_key_press_d;
   bool is_key_press_q;
   bool is_key_press_e;
+  bool is_key_press_x;
+  bool is_key_press_c;
 
   void setup();
   void reset();

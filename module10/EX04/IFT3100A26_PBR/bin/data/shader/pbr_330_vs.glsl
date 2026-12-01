@@ -27,7 +27,7 @@ void main()
   // transformation de la position du sommet dans l'espace de vue
   surface_position = vec3(modelViewMatrix * vec4(position, 1.0));
 
-  // passer les coordonnées de textures au shader de fragment
+  // passer les coordonnées de texture au shader de fragments
   surface_texcoord = texcoord;
 
   // transformation de la position du sommet par les matrices de modèle, vue et projection
